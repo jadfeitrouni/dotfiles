@@ -89,7 +89,8 @@ export EDITOR=nvim
 
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow'
 
-export XDG_CONFIG_HOME="$HOME/.config"
-
 # Per-machine additions, not synced (toolchains, PATH tweaks, ...)
 [[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
+
+# Added by Antigravity CLI installer
+export PATH="/Users/jad/.local/bin:$PATH"
