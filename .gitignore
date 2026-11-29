@@ -36,3 +36,5 @@ opencode/plugins/herdr-agent-state.js
 opencode/node_modules/
 opencode/package.json
 opencode/package-lock.json
+# worktrunk: per-project command approvals name private repos
+worktrunk/approvals.toml
