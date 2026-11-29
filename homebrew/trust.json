@@ -2,7 +2,8 @@
   "trustedformulae": [
     "anomalyco/tap/opencode",
     "anomalyco/tap/opencode-v2",
-    "hashicorp/tap/terraform"
+    "hashicorp/tap/terraform",
+    "kitlangton/tap/ghui"
   ],
   "trustedtaps": [
     "abue-ammar/tinycast",
