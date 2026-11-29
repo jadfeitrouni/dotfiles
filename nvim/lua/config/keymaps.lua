@@ -12,9 +12,9 @@ if vim.env.HERDR_PANE_ID then
   focus_outer = function(dir)
     vim.system({ herdr, "pane", "focus", "--pane", vim.env.HERDR_PANE_ID, "--direction", dir })
   end
-elseif vim.env.REX_SESSION then
+elseif vim.env.REX_BLOCK then
   focus_outer = function(dir)
-    vim.system({ "rex", "api", "call", "-s", vim.env.REX_SESSION, "session.focus_direction",
+    vim.system({ "rex", "api", "call", "-s", vim.env.REX_BLOCK, "session.focus_direction",
       vim.json.encode({ direction = dir }) })
   end
 end
