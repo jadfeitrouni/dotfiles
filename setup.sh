@@ -17,6 +17,9 @@ link() {
 }
 link "$PWD/zshrc/.zshrc" "$HOME/.zshrc"
 link "$PWD/zshrc/.zshenv" "$HOME/.zshenv"
+# Atuin reads its config from ~/.atuin (next to its history db), not ~/.config/atuin
+mkdir -p "$HOME/.atuin"
+link "$PWD/atuin/config.toml" "$HOME/.atuin/config.toml"
 
 if [[ $OSTYPE == linux* ]]; then
     # The login shell stays bash (chsh needs sudo here), so agents and scripts get

@@ -1,0 +1,26 @@
+# Atuin config, shared via the dotfiles repo; ~/.atuin/config.toml symlinks here
+# (see ../setup.sh). Full reference: `atuin default-config`.
+# Validate after editing with `atuin config check`.
+
+# Enter runs the selected command; Tab puts it on the prompt to edit first
+enter_accept = true
+
+# Compact single-line rows with a preview of the selected command
+style = "compact"
+inline_height = 25
+
+# Don't record commands containing inline secrets. `secrets_filter` (on by default)
+# already catches AWS/GitHub/Slack/Stripe tokens; these catch the generic shapes.
+# Prefix a command with a space to keep it out of history entirely.
+history_filter = [
+  "(?i)^\\s*export\\s+\\w*(token|secret|password|passwd|api_?key|private_?key)\\w*=",
+  "\\b[A-Z_]*(TOKEN|SECRET|PASSWORD|PASSWD|API_KEY)[A-Z_]*=\\S",
+  "(?i)authorization:\\s*(bearer|basic|token)\\s",
+  "(?i)--(password|token|secret|api-key)[= ]\\S+",
+  "\\bsk-(ant-|proj-)?[A-Za-z0-9_-]{20,}",
+]
+
+[search]
+# Ctrl-R opens on the current repo (git/jj workspace); outside a repo it opens on the
+# current directory. Press Ctrl-R again inside search to widen through the rest.
+filters = ["workspace", "directory", "global", "session", "host"]

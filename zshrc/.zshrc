@@ -51,6 +51,10 @@ bindkey '^[[A' history-substring-search-up
 bindkey '^[OA' history-substring-search-up
 bindkey '^[[B' history-substring-search-down
 bindkey '^[OB' history-substring-search-down
+
+# Atuin: SQLite-backed shell history with directory and exit code; takes Ctrl-R from fzf
+(( $+commands[atuin] )) && _cached_source atuin $commands[atuin] atuin init zsh --disable-up-arrow
+
 source $HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
 # Starship config

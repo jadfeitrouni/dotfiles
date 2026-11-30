@@ -1,5 +1,6 @@
 # Installed by ./setup.sh on macOS and Linux.
 
+brew "atuin"
 brew "eza"
 brew "fd"
 brew "fzf"
