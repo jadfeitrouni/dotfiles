@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Usage: issues [triage|agent|agent-sub|parents], from inside a GitHub repo's checkout
+set -euo pipefail
+
+views=(triage agent agent-sub parents)
+keys=(1 2 3 4 j k b q o r / space enter esc tab shift-tab up down)
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+self_q=$(printf %q "$self")
+list_layout='right,55%,wrap,<150(down,60%,wrap)'
+details_layout='up,99%,wrap,<150(up,99%,wrap)'
+details_label=' esc: back · j/k: scroll · space/b: page · o: web '
+
+view_search() {
+  case $1 in
+    triage) echo 'label:needs-triage' ;;
+    agent) echo 'label:ready-for-agent no:parent-issue' ;;
+    agent-sub) echo 'label:ready-for-agent has:parent-issue' ;;
+    parents) echo 'has:sub-issue' ;;
+    *) echo "issues: unknown view '$1' (expected: ${views[*]})" >&2 && return 1 ;;
+  esac
+}
+
+view_label() {
+  case $1 in
+    triage) echo needs-triage ;;
+    agent | agent-sub) echo ready-for-agent ;;
+    *) echo '' ;;
+  esac
+}
+
+header() {
+  local i line=''
+  for i in "${!views[@]}"; do
+    if [[ ${views[i]} == "$1" ]]; then
+      line+=$'\e[7m'" $((i + 1)) ${views[i]} "$'\e[0m  '
+    else
+      line+=" $((i + 1)) ${views[i]}   "
+    fi
+  done
+  echo "${line}·  enter: details  /: search  o: web  r: refresh  q: quit"
+}
+
+list() {
+  local cols=${FZF_COLUMNS:-120} list_cols title_cols
+  ((cols >= 150)) && list_cols=$((cols * 45 / 100)) || list_cols=$cols
+  title_cols=$((list_cols - 40 > 30 ? list_cols - 40 : 30))
+  gh issue list --state open --limit 200 --search "$(view_search "$1")" \
+    --json number,title,labels,parent,subIssuesSummary \
+    --jq '
+      def pad($n): if length > $n then .[:$n - 1] + "…" else . + ([range($n - length)] | map(" ") | join("")) end;
+      sort_by(.parent.number // 0, -.number)[]
+      | (if .parent then "↑\(.parent.number)"
+         elif .subIssuesSummary.total > 0 then "\(.subIssuesSummary.completed)/\(.subIssuesSummary.total)"
+         else "" end) as $rel
+      | [.labels[].name | select(. != "'"$(view_label "$1")"'")] as $labels
+      | "\(.number | tostring | pad(5)) \u001b[36m\($rel | pad(6))\u001b[0m \(.title | pad('"$title_cols"')) \u001b[33m\($labels | join(" "))\u001b[0m"
+    ' 2>&1
+}
+
+preview() {
+  gh issue view "$1" --json blockedBy,subIssues --jq '
+    ([.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"]
+      | if length > 0 then "\u001b[31mOpen blockers: \(join(", "))\u001b[0m" else empty end),
+    (if .subIssues.totalCount > 0 then
+      "Sub-issues: " + ([.subIssues.nodes[] | "#\(.number)" + (if .state == "CLOSED" then " ✓" else "" end)] | join(", "))
+    else empty end)'
+  # gh renders markdown only for a terminal; GH_FORCE_TTY takes the width to wrap at.
+  GH_FORCE_TTY=${FZF_PREVIEW_COLUMNS:-100} GH_PAGER=cat gh issue view "$1" --comments
+}
+
+switch_view() {
+  echo "change-prompt($1> )+change-header[$(header "$1")]+reload($self_q _list $1)+first"
+}
+
+step_view() {
+  local current=$1 step=$2 i
+  for i in "${!views[@]}"; do
+    [[ ${views[i]} == "$current" ]] && break
+  done
+  switch_view "${views[((i + step + ${#views[@]}) % ${#views[@]})]}"
+}
+
+open_details() {
+  echo "change-preview-window{$details_layout}+change-preview-label[$details_label]+refresh-preview"
+}
+
+close_details() {
+  echo "change-preview-window{$list_layout}+change-preview-label[]+refresh-preview"
+}
+
+open_web() {
+  [[ -n ${FZF_CURRENT_ITEM-} ]] && echo "execute-silent(gh issue view ${FZF_CURRENT_ITEM%% *} --web)"
+  return 0
+}
+
+showing_details() { [[ -n ${FZF_PREVIEW_LABEL-} ]]; }
+
+searching() { [[ ${FZF_INPUT_STATE-} == enabled ]]; }
+
+actions_for_key() {
+  local key=$1 view=${FZF_PROMPT%> }
+  if showing_details; then
+    case $key in
+      esc | q) close_details ;;
+      j | down) echo preview-down ;;
+      k | up) echo preview-up ;;
+      space) echo preview-page-down ;;
+      b) echo preview-page-up ;;
+      o) open_web ;;
+      [1-4]) echo "$(close_details)+$(switch_view "${views[key - 1]}")" ;;
+      tab) echo "$(close_details)+$(step_view "$view" 1)" ;;
+      shift-tab) echo "$(close_details)+$(step_view "$view" -1)" ;;
+    esac
+  elif searching; then
+    case $key in
+      esc) echo 'clear-query+search()+hide-input' ;;
+      enter) open_details ;;
+      tab) step_view "$view" 1 ;;
+      shift-tab) step_view "$view" -1 ;;
+      up | down) echo "$key" ;;
+      *) echo put ;;
+    esac
+  else
+    case $key in
+      esc | q) echo abort ;;
+      j | down) echo down ;;
+      k | up) echo up ;;
+      enter) open_details ;;
+      /) echo show-input ;;
+      o) open_web ;;
+      r) step_view "$view" 0 ;;
+      [1-4]) switch_view "${views[key - 1]}" ;;
+      tab) step_view "$view" 1 ;;
+      shift-tab) step_view "$view" -1 ;;
+    esac
+  fi
+}
+
+case ${1-} in
+  _list) list "$2" && exit ;;
+  _preview) preview "$2" && exit ;;
+  _key) actions_for_key "$2" && exit ;;
+esac
+
+view=${1:-triage}
+view_search "$view" >/dev/null
+for tool in gh fzf; do
+  command -v "$tool" >/dev/null || { echo "issues: $tool is not installed" >&2 && exit 1; }
+done
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+
+# fzf runs each binding in a new shell, so bindings call back into this script.
+binds=()
+for key in "${keys[@]}"; do
+  binds+=(--bind "$key:transform:$self_q _key $key")
+done
+
+fzf --ansi --layout reverse --no-multi --no-input \
+  --border rounded --border-label " $repo " \
+  --prompt "$view> " --header "$(header "$view")" \
+  --bind "start:reload:$self_q _list $view" \
+  "${binds[@]}" \
+  --preview "$self_q _preview {1}" \
+  --preview-window "$list_layout"

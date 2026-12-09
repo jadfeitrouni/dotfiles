@@ -4,6 +4,7 @@
 /*
 !/.gitignore
 !/Brewfile
+!/bin/
 !/setup.sh
 !/aerospace/
 !/atuin/
