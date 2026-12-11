@@ -6,6 +6,9 @@ worktree-path = "{{ repo_path }}/../{{ branch | sanitize }}"
 [commit.generation]
 command = "opencode run -m google-vertex/gemini-3-flash-preview"
 
+[merge]
+rebase = false
+
 # # User Configuration
 #
 # Create with `wt config create`.
